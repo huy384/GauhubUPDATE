@@ -2,10 +2,10 @@
 local OrionLib = loadstring(game:HttpGet("https://raw.githubusercontent.com/Seven7-lua/Roblox/refs/heads/main/Librarys/Orion/Orion.lua"))()
 
 local Window = OrionLib:MakeWindow({
-    Name = "Gấu hub (chỉ team Rod mới đc dùng)",
+    Name = "Gấu hub (free thk nào chê lỏ cắt chim )",
     HidePremium = false,
     SaveConfig = true,
-    ConfigFolder = "Gấu hub (chỉ team Rod mới đc dùng)"
+    ConfigFolder = "Gấu hub (free thk nào chê lỏ cắt chim)"
 })
 -- ===== SERVICES =====
 local Players = game:GetService("Players")
@@ -1028,15 +1028,49 @@ CollectTab:AddToggle({
 -- ===== Check Backpack Tab =====
 local BackpackTab = Window:MakeTab({Name = "Check Backpack", PremiumOnly = false})
 
--- Hiển thị item trong Backpack
+local targetPlayer = nil
+
+-- Dropdown chọn player
+local playerDropdown = BackpackTab:AddDropdown({
+    Name = "Chọn Player",
+    Default = "None",
+    Options = (function()
+        local t = {}
+        for _, plr in ipairs(Players:GetPlayers()) do
+            table.insert(t, plr.Name)
+        end
+        return t
+    end)(),
+    Callback = function(value)
+        targetPlayer = Players:FindFirstChild(value)
+        if targetPlayer then
+            OrionLib:MakeNotification({
+                Name = "Check Backpack",
+                Content = "Đang chọn: " .. targetPlayer.Name,
+                Time = 3
+            })
+        end
+    end
+})
+
+-- Nút check backpack
 BackpackTab:AddButton({
-    Name = "Show Backpack Items",
+    Name = "Check Backpack",
     Callback = function()
-        local backpack = LocalPlayer:FindFirstChild("Backpack")
+        if not targetPlayer then
+            OrionLib:MakeNotification({
+                Name = "Check Backpack",
+                Content = "Chưa chọn player!",
+                Time = 3
+            })
+            return
+        end
+
+        local backpack = targetPlayer:FindFirstChild("Backpack")
         if not backpack then
             OrionLib:MakeNotification({
-                Name = "Backpack",
-                Content = "Không tìm thấy Backpack!",
+                Name = "Check Backpack",
+                Content = targetPlayer.Name .. " không có Backpack!",
                 Time = 3
             })
             return
@@ -1051,49 +1085,31 @@ BackpackTab:AddButton({
 
         if #items == 0 then
             OrionLib:MakeNotification({
-                Name = "Backpack",
-                Content = "Backpack trống!",
-                Time = 3
+                Name = "Check Backpack",
+                Content = targetPlayer.Name .. " backpack trống!",
+                Time = 4
             })
         else
             OrionLib:MakeNotification({
-                Name = "Backpack",
-                Content = "Bạn có: " .. table.concat(items, ", "),
-                Time = 6
+                Name = "Check Backpack",
+                Content = targetPlayer.Name .. " có: " .. table.concat(items, ", "),
+                Time = 8
             })
         end
     end
 })
 
--- Cập nhật danh sách liên tục (Dropdown)
-local dropdown = BackpackTab:AddDropdown({
-    Name = "Danh sách Item",
-    Default = "None",
-    Options = {},
-    Callback = function(item)
-        OrionLib:MakeNotification({
-            Name = "Backpack",
-            Content = "Bạn chọn: " .. item,
-            Time = 3
-        })
+-- Nút refresh danh sách player
+BackpackTab:AddButton({
+    Name = "Refresh Player List",
+    Callback = function()
+        local t = {}
+        for _, plr in ipairs(Players:GetPlayers()) do
+            table.insert(t, plr.Name)
+        end
+        playerDropdown:Refresh(t, true)
     end
 })
-
--- Auto Update Dropdown mỗi 5s
-task.spawn(function()
-    while task.wait(5) do
-        local backpack = LocalPlayer:FindFirstChild("Backpack")
-        if backpack then
-            local items = {}
-            for _, tool in ipairs(backpack:GetChildren()) do
-                if tool:IsA("Tool") then
-                    table.insert(items, tool.Name)
-                end
-            end
-            dropdown:Refresh(items, true)
-        end
-    end
-end)
 
 -- ===== Hitbox Player Tab =====
 local HitboxTab = Window:MakeTab({Name="Hitbox Player", PremiumOnly=false})
@@ -1359,6 +1375,170 @@ SettingTab:AddToggle({
                 end
             end
         end)
+    end
+})
+
+-- ===== Linh Tinh Tab =====
+local MiscTab = Window:MakeTab({
+    Name = "Linh Tinh",
+    PremiumOnly = false
+})
+
+-- Reset bản thân
+MiscTab:AddButton({
+    Name = "Reset Nhân Vật",
+    Callback = function()
+        local char = LocalPlayer.Character
+        if char and char:FindFirstChild("Humanoid") then
+            char.Humanoid.Health = 0
+        end
+    end
+})
+
+-- Biến lưu player mục tiêu (Teleport/Kill)
+local tpTarget = nil
+local killTarget = nil
+
+-- Hàm lấy danh sách player trừ bản thân
+local function getPlayerList()
+    local list = {}
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer then
+            table.insert(list, plr.Name)
+        end
+    end
+    return list
+end
+
+-- Dropdown chọn player (Teleport)
+local tpDropdown = MiscTab:AddDropdown({
+    Name = "Chọn Player Teleport",
+    Default = "None",
+    Options = getPlayerList(),
+    Callback = function(value)
+        tpTarget = Players:FindFirstChild(value)
+    end
+})
+
+-- Nút Teleport tới player đã chọn
+MiscTab:AddButton({
+    Name = "Teleport Tới Player Đã Chọn",
+    Callback = function()
+        if tpTarget and tpTarget.Character and tpTarget.Character:FindFirstChild("HumanoidRootPart") then
+            local myHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+            if myHRP then
+                myHRP.CFrame = tpTarget.Character.HumanoidRootPart.CFrame + Vector3.new(0,3,0)
+            end
+        end
+    end
+})
+
+-- Auto Teleport theo player đã chọn
+local autoTP = false
+MiscTab:AddToggle({
+    Name = "Auto Teleport Theo Player",
+    Default = false,
+    Callback = function(state)
+        autoTP = state
+        task.spawn(function()
+            while autoTP do
+                task.wait(0.2)
+                if tpTarget and tpTarget.Character and tpTarget.Character:FindFirstChild("HumanoidRootPart") then
+                    local myHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                    if myHRP then
+                        pcall(function()
+                            myHRP.CFrame = tpTarget.Character.HumanoidRootPart.CFrame + Vector3.new(0,3,0)
+                        end)
+                    end
+                end
+            end
+        end)
+    end
+})
+
+-- Dropdown chọn player (Kill)
+local killDropdown = MiscTab:AddDropdown({
+    Name = "Chọn Player Kill",
+    Default = "None",
+    Options = getPlayerList(),
+    Callback = function(value)
+        killTarget = Players:FindFirstChild(value)
+    end
+})
+
+-- Nút Kill Player thật (tool chạm)
+MiscTab:AddButton({
+    Name = "Kill Player Đã Chọn",
+    Callback = function()
+        if killTarget and LocalPlayer.Character then
+            local tool = LocalPlayer.Character:FindFirstChildOfClass("Tool")
+            if tool and tool:FindFirstChild("Handle") and killTarget.Character then
+                for _, part in next, killTarget.Character:GetChildren() do
+                    if part:IsA("BasePart") then
+                        tool:Activate()
+                        firetouchinterest(tool.Handle, part, 0)
+                        firetouchinterest(tool.Handle, part, 1)
+                    end
+                end
+            else
+                game:GetService("StarterGui"):SetCore("SendNotification", {
+                    Title = "Kill Player",
+                    Text = "Bạn cần cầm tool (kiếm/súng) mới kill được!",
+                    Duration = 3
+                })
+            end
+        end
+    end
+})
+
+-- Cập nhật dropdown khi player join/leave
+Players.PlayerAdded:Connect(function(plr)
+    table.insert(tpDropdown.Options, plr.Name)
+    table.insert(killDropdown.Options, plr.Name)
+    tpDropdown:Refresh(tpDropdown.Options)
+    killDropdown:Refresh(killDropdown.Options)
+end)
+Players.PlayerRemoving:Connect(function(plr)
+    for i, name in ipairs(tpDropdown.Options) do
+        if name == plr.Name then
+            table.remove(tpDropdown.Options, i)
+            break
+        end
+    end
+    for i, name in ipairs(killDropdown.Options) do
+        if name == plr.Name then
+            table.remove(killDropdown.Options, i)
+            break
+        end
+    end
+    tpDropdown:Refresh(tpDropdown.Options)
+    killDropdown:Refresh(killDropdown.Options)
+end)
+
+-- ===== Thông Tin YouTube =====
+local ytLink = "https://youtube.com/@gauyeuvnhehe?si=Yal72RmtmdQb8cim"
+MiscTab:AddLabel("YouTube: gauyeuvnhehe")
+
+MiscTab:AddButton({
+    Name = "Copy Link YouTube",
+    Callback = function()
+        if setclipboard then
+            setclipboard(ytLink)
+        else
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "Copy Link",
+                Text = "Clipboard không hỗ trợ, link: " .. ytLink,
+                Duration = 3
+            })
+        end
+    end
+})
+
+-- ===== Troll bản thân =====
+MiscTab:AddButton({
+    Name = "Ấn vô đi",
+    Callback = function()
+        LocalPlayer:Kick("mày đã bị troll 😂")
     end
 })
 
